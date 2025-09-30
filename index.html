@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Канбан-доска</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Arial', sans-serif;
+        }
+
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 40px;
+            padding: 20px;
+        }
+
+        h1 {
+            color: white;
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .subtitle {
+            color: rgba(255,255,255,0.8);
+            font-size: 1.1rem;
+        }
+
+        .add-task-form {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-bottom: 40px;
+            flex-wrap: wrap;
+        }
+
+        .task-input {
+            width: 500px;
+            padding: 15px 20px;
+            border: none;
+            border-radius: 25px;
+            font-size: 16px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            transition: all 0.3s ease;
+        }
+
+        .task-input:focus {
+            outline: none;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0,0,0,0.15);
+        }
+
+        .add-btn {
+            padding: 15px 30px;
+            background: linear-gradient(45deg, #FF6B6B, #FF8E53);
+            color: white;
+            border: none;
+            border-radius: 25px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: bold;
+            box-shadow: 0 4px 15px rgba(255,107,107,0.4);
+            transition: all 0.3s ease;
+        }
+
+        .add-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(255,107,107,0.6);
+        }
+
+        .board {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 25px;
+            margin-bottom: 40px;
+        }
+
+        .column {
+            background: rgba(255,255,255,0.95);
+            border-radius: 15px;
+            padding: 20px;
+            min-height: 600px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.1);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+
+        .column-header {
+            text-align: center;
+            padding: 20px;
+            margin: -20px -20px 20px -20px;
+            border-radius: 15px 15px 0 0;
+            font-weight: bold;
+            font-size: 1.3rem;
+            color: white;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.2);
+        }
+
+        .todo .column-header {
+            background: linear-gradient(135deg, #FF6B6B, #FF8E53);
+        }
+
+        .in-progress .column-header {
+            background: linear-gradient(135deg, #4ECDC4, #44A08D);
+        }
+
+        .done .column-header {
+            background: linear-gradient(135deg, #556270, #4ECDC4);
+        }
+
+        .tasks-container {
+            min-height: 500px;
+            padding: 15px;
+            border-radius: 10px;
+            transition: all 0.3s ease;
+        }
+
+        .task {
+            background: white;
+            padding: 20px;
+            margin-bottom: 15px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+            cursor: move;
+            transition: all 0.3s ease;
+            position: relative;
+            border-left: 5px solid;
+            transform-style: preserve-3d;
+        }
+
+        .task[data-status="todo"] {
+            border-left-color: #FF6B6B;
+        }
+
+        .task[data-status="in-progress"] {
+            border-left-color: #4ECDC4;
+        }
+
+        .task[data-status="done"] {
+            border-left-color: #556270;
+        }
+
+        .task:hover {
+            transform: translateY(-3px) scale(1.02);
+            box-shadow: 0 8px 25px rgba(0,0,0,0.15);
+        }
+
+        .task.dragging {
+            opacity: 0.6;
+            transform: rotate(5deg) scale(1.05);
+            box-shadow: 0 12px 30px rgba(0,0,0,0.2);
+        }
+
+        .column.drag-over .tasks-container {
+            background: rgba(100, 200, 255, 0.1);
+            border: 2px dashed #4ECDC4;
+        }
+
+        .delete-btn {
+            position: absolute;
+            top: 10px;
+            right: 15px;
+            background: none;
+            border: none;
+            color: #FF6B6B;
+            cursor: pointer;
+            font-size: 20px;
+            font-weight: bold;
+            width: 25px;
+            height: 25px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s ease;
+            opacity: 0;
+        }
+
+        .task:hover .delete-btn {
+            opacity: 1;
+            background: rgba(255,107,107,0.1);
+        }
+
+        .delete-btn:hover {
+            background: #FF6B6B !important;
+            color: white;
+            transform: scale(1.1);
+        }
+
+        .empty-message {
+            text-align: center;
+            color: #aaa;
+            padding: 40px 20px;
+            font-style: italic;
+            font-size: 1.1rem;
+        }
+
+        .task-counter {
+            display: inline-block;
+            background: rgba(255,255,255,0.2);
+            padding: 3px 10px;
+            border-radius: 20px;
+            margin-left: 10px;
+            font-size: 0.9rem;
+        }
+
+        .task-date {
+            font-size: 0.8rem;
+            color: #888;
+            margin-top: 8px;
+            display: block;
+        }
+
+        @media (max-width: 1024px) {
+            .board {
+                grid-template-columns: 1fr;
+                gap: 20px;
+            }
+            
+            .task-input {
+                width: 100%;
+                max-width: 400px;
+            }
+            
+            .column {
+                min-height: 300px;
+            }
+            
+            .tasks-container {
+                min-height: 200px;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .add-task-form {
+                flex-direction: column;
+                align-items: center;
+            }
+            
+            .task-input {
+                width: 100%;
+                max-width: none;
+            }
+            
+            .add-btn {
+                width: 100%;
+                max-width: 200px;
+            }
+        }
+
+        .task-preview {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.8);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+
+        .task-preview-content {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            max-width: 500px;
+            width: 90%;
+            text-align: center;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 20px;
+            margin-top: 30px;
+        }
+
+        .stat-card {
+            background: rgba(255,255,255,0.95);
+            padding: 20px;
+            border-radius: 12px;
+            text-align: center;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+
+        .stat-number {
+            font-size: 2rem;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+
+        .stat-todo .stat-number { color: #FF6B6B; }
+        .stat-progress .stat-number { color: #4ECDC4; }
+        .stat-done .stat-number { color: #556270; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>😈 Вишнёвая Канбан-доска</h1>
+            <div class="subtitle">Перетаскивайте задачи между колонками для управления рабочим процессом</div>
+        </header>
+        
+        <div class="add-task-form">
+            <input type="text" class="task-input" placeholder="😈 Введите новую задачу...">
+            <button class="add-btn">➕ Добавить задачу</button>
+        </div>
+
+        <div class="stats">
+            <div class="stat-card stat-todo">
+                <div class="stat-number" id="todo-count">0</div>
+                <div>To Do</div>
+            </div>
+            <div class="stat-card stat-progress">
+                <div class="stat-number" id="progress-count">0</div>
+                <div>In Progress</div>
+            </div>
+            <div class="stat-card stat-done">
+                <div class="stat-number" id="done-count">0</div>
+                <div>Done</div>
+            </div>
+        </div>
+        
+        <main class="board">
+            <div class="column todo">
+                <div class="column-header">
+                    😈 To Do <span class="task-counter" id="todo-counter">0</span>
+                </div>
+                <div class="tasks-container" id="todo-column"></div>
+            </div>
+            
+            <div class="column in-progress">
+                <div class="column-header">
+                    😈 In Progress <span class="task-counter" id="in-progress-counter">0</span>
+                </div>
+                <div class="tasks-container" id="in-progress-column"></div>
+            </div>
+            
+            <div class="column done">
+                <div class="column-header">
+                    😈 Done <span class="task-counter" id="done-counter">0</span>
+                </div>
+                <div class="tasks-container" id="done-column"></div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const taskInput = document.querySelector('.task-input');
+            const addBtn = document.querySelector('.add-btn');
+            const todoColumn = document.getElementById('todo-column');
+            const inProgressColumn = document.getElementById('in-progress-column');
+            const doneColumn = document.getElementById('done-column');
+            
+            let tasks = [];
+            let nextId = 1;
+            
+            function loadTasks() {
+                const savedTasks = localStorage.getItem('cherryKanbanTasks');
+                const savedNextId = localStorage.getItem('cherryKanbanNextId');
+                
+                if (savedTasks) {
+                    tasks = JSON.parse(savedTasks);
+                }
+                
+                if (savedNextId) {
+                    nextId = parseInt(savedNextId);
+                }
+                
+                renderTasks();
+                updateCounters();
+            }
+            
+            function saveTasks() {
+                localStorage.setItem('cherryKanbanTasks', JSON.stringify(tasks));
+                localStorage.setItem('cherryKanbanNextId', nextId.toString());
+                updateCounters();
+            }
+            
+            function createTask(text) {
+                if (!text.trim()) return;
+                
+                const task = {
+                    id: nextId++,
+                    text: text.trim(),
+                    status: 'todo',
+                    createdAt: new Date().toISOString(),
+                    emoji: getRandomEmoji()
+                };
+                
+                tasks.push(task);
+                saveTasks();
+                renderTasks();
+                taskInput.value = '';
+            }
+            
+            function getRandomEmoji() {
+                const emojis = ['😈', '😈', '😈', '😈', '😈', '😈', '😈', '😈', '😈', '😈'];
+                return emojis[Math.floor(Math.random() * emojis.length)];
+            }
+            
+            function deleteTask(id) {
+                tasks = tasks.filter(task => task.id !== id);
+                saveTasks();
+                renderTasks();
+            }
+            
+            function updateTaskStatus(id, newStatus) {
+                const task = tasks.find(task => task.id === id);
+                if (task) {
+                    task.status = newStatus;
+                    saveTasks();
+                    renderTasks();
+                }
+            }
+            
+            function formatDate(dateString) {
+                const date = new Date(dateString);
+                return date.toLocaleDateString('ru-RU') + ' ' + date.toLocaleTimeString('ru-RU', {hour: '2-digit', minute:'2-digit'});
+            }
+            
+            function renderTasks() {
+                todoColumn.innerHTML = '';
+                inProgressColumn.innerHTML = '';
+                doneColumn.innerHTML = '';
+                
+                if (!tasks.some(task => task.status === 'todo')) {
+                    todoColumn.innerHTML = '<div class="empty-message">😈 Добавьте задачи в эту колонку</div>';
+                }
+                
+                if (!tasks.some(task => task.status === 'in-progress')) {
+                    inProgressColumn.innerHTML = '<div class="empty-message">😈 Начните работу над задачами</div>';
+                }
+                
+                if (!tasks.some(task => task.status === 'done')) {
+                    doneColumn.innerHTML = '<div class="empty-message">😈 Завершённые задачи появятся здесь</div>';
+                }
+                
+                tasks.forEach(task => {
+                    const taskElement = createTaskElement(task);
+                    
+                    switch(task.status) {
+                        case 'todo':
+                            todoColumn.appendChild(taskElement);
+                            break;
+                        case 'in-progress':
+                            inProgressColumn.appendChild(taskElement);
+                            break;
+                        case 'done':
+                            doneColumn.appendChild(taskElement);
+                            break;
+                    }
+                });
+            }
+            
+            function createTaskElement(task) {
+                const taskElement = document.createElement('div');
+                taskElement.className = 'task';
+                taskElement.draggable = true;
+                taskElement.dataset.id = task.id;
+                taskElement.dataset.status = task.status;
+                
+                taskElement.innerHTML = `
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                        <span style="font-size: 1.2em;">${task.emoji}</span>
+                        <div>
+                            <strong>${task.text}</strong>
+                            <span class="task-date">${formatDate(task.createdAt)}</span>
+                        </div>
+                    </div>
+                    <button class="delete-btn" title="Удалить задачу">×</button>
+                `;
+                
+                const deleteBtn = taskElement.querySelector('.delete-btn');
+                deleteBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    if (confirm('Удалить эту задачу?')) {
+                        deleteTask(task.id);
+                    }
+                });
+                
+                taskElement.addEventListener('dragstart', handleDragStart);
+                taskElement.addEventListener('dragend', handleDragEnd);
+                
+                return taskElement;
+            }
+            
+            function updateCounters() {
+                const todoCount = tasks.filter(task => task.status === 'todo').length;
+                const progressCount = tasks.filter(task => task.status === 'in-progress').length;
+                const doneCount = tasks.filter(task => task.status === 'done').length;
+                
+                document.getElementById('todo-counter').textContent = todoCount;
+                document.getElementById('in-progress-counter').textContent = progressCount;
+                document.getElementById('done-counter').textContent = doneCount;
+                
+                document.getElementById('todo-count').textContent = todoCount;
+                document.getElementById('progress-count').textContent = progressCount;
+                document.getElementById('done-count').textContent = doneCount;
+            }
+            
+            function handleDragStart(e) {
+                e.dataTransfer.setData('text/plain', e.target.dataset.id);
+                e.target.classList.add('dragging');
+                
+                const columns = document.querySelectorAll('.column');
+                columns.forEach(column => {
+                    column.addEventListener('dragover', handleDragOver);
+                    column.addEventListener('dragenter', handleDragEnter);
+                    column.addEventListener('dragleave', handleDragLeave);
+                    column.addEventListener('drop', handleDrop);
+                });
+            }
+            
+            function handleDragEnd(e) {
+                e.target.classList.remove('dragging');
+                
+                const columns = document.querySelectorAll('.column');
+                columns.forEach(column => {
+                    column.removeEventListener('dragover', handleDragOver);
+                    column.removeEventListener('dragenter', handleDragEnter);
+                    column.removeEventListener('dragleave', handleDragLeave);
+                    column.removeEventListener('drop', handleDrop);
+                    column.classList.remove('drag-over');
+                });
+            }
+            
+            function handleDragOver(e) {
+                e.preventDefault();
+            }
+            
+            function handleDragEnter(e) {
+                e.preventDefault();
+                e.target.closest('.column').classList.add('drag-over');
+            }
+            
+            function handleDragLeave(e) {
+                e.target.closest('.column').classList.remove('drag-over');
+            }
+            
+            function handleDrop(e) {
+                e.preventDefault();
+                const column = e.target.closest('.column');
+                column.classList.remove('drag-over');
+                
+                const taskId = parseInt(e.dataTransfer.getData('text/plain'));
+                const columnClass = column.classList[1];
+                
+                let newStatus;
+                switch(columnClass) {
+                    case 'todo':
+                        newStatus = 'todo';
+                        break;
+                    case 'in-progress':
+                        newStatus = 'in-progress';
+                        break;
+                    case 'done':
+                        newStatus = 'done';
+                        break;
+                }
+                
+                updateTaskStatus(taskId, newStatus);
+            }
+            
+            addBtn.addEventListener('click', () => {
+                createTask(taskInput.value);
+            });
+            
+            taskInput.addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') {
+                    createTask(taskInput.value);
+                }
+            });
+            
+            loadTasks();
+        });
+    </script>
+</body>
+</html>
